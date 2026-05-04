@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SRT SUPREME CONTROL PRO V2</title>
+    <style>
+        #header-wrapper, .sidebar-wrapper, .footer-wrapper, .post-footer, #comments, .post-share-buttons, .blog-pager, .header, .date-header, .tabs-outer, .main-inner { display: none !important; }
+        :root { --neon-blue: #00f0ff; --pure-black: #000000; --card-bg: #0a0a0a; --neon-pink: #ff00f0; --neon-green: #12fd01; }
+        
+        body { margin: 0; padding: 0; background: var(--pure-black) !important; font-family: 'Segoe UI', sans-serif; overflow: hidden; color: white; }
+
+        /* Login Screen */
+        #login-screen { position: fixed; inset: 0; background: #000; z-index: 10000000; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .login-box { width: 85%; max-width: 320px; padding: 25px; border: 2px solid var(--neon-blue); border-radius: 20px; }
+        .login-input { width: 100%; background: #111; border: 1px solid #333; color: #fff; padding: 12px; margin: 10px 0; border-radius: 8px; box-sizing: border-box; outline: none; font-size: 14px; }
+
+        /* Dashboard */
+        .supreme-overlay { position: fixed; inset: 0; background: var(--pure-black); z-index: 999999; display: none; flex-direction: column; border: 4px solid var(--neon-blue); box-sizing: border-box; }
+        .header-nav { padding: 15px; background: #000; border-bottom: 1px solid #1a1a1a; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* Sidebar */
+        .sidebar { position: fixed; top: 0; left: -100%; width: 100%; height: 100%; background: rgba(0,0,0,0.98); z-index: 10000001; transition: 0.4s; padding: 20px; box-sizing: border-box; }
+        .sidebar.active { left: 0; }
+        
+        /* History Detail Cards */
+        .history-card { background: #0a0a0a; border: 1px solid #222; border-left: 3px solid #555; border-radius: 8px; padding: 12px; margin-bottom: 12px; font-size: 12px; }
+        .history-card b { color: var(--neon-blue); }
+        .h-status { float: right; font-weight: bold; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+        
+        /* Main Cards */
+        .admin-card { background: var(--card-bg); border: 1px solid #222; border-left: 4px solid var(--neon-blue); border-radius: 12px; padding: 15px; margin: 15px 10px; }
+        .btn { padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 11px; }
+        .btn-approve { background: var(--neon-green); color: #000; flex: 1; }
+        .btn-reject { background: #333; color: #fff; flex: 1; }
+        .btn-edit { background: var(--neon-pink); color: #fff; width: 100%; margin-top: 8px; font-size: 10px; }
+
+        .content-area { flex: 1; overflow-y: auto; }
+        .menu-icon { font-size: 28px; color: var(--neon-blue); cursor: pointer; }
+        ::-webkit-scrollbar { width: 0; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-box">
+        <h2 style="color: var(--neon-blue); text-align: center; margin-top: 0;">ADMIN ACCESS</h2>
+        <input type="text" id="user" class="login-input" placeholder="USER ID">
+        <input type="password" id="pass" class="login-input" placeholder="PASSWORD">
+        <input type="password" id="vcode" class="login-input" placeholder="VERIFICATION PIN">
+        <button onclick="checkLogin()" style="width: 100%; background: var(--neon-blue); border: none; padding: 14px; font-weight: bold; margin-top: 15px; border-radius: 8px;">UNSEAL SYSTEM</button>
+    </div>
+</div>
+
+<div class="supreme-overlay" id="main-dash">
+    <div class="sidebar" id="sidebar">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 style="color: var(--neon-blue); margin: 0;">DETAILED LOGS</h2>
+            <div onclick="toggleMenu()" style="font-size: 30px; color: red;">&times;</div>
+        </div>
+        <p id="acc-count" style="color: #666; font-size: 11px;">CONNECTED</p>
+        <div id="history-list" style="height: 75vh; overflow-y: auto;"></div>
+        <button onclick="confirmClear()" style="width: 100%; background: #220000; color: #ff5555; border: 1px solid #440000; padding: 10px; margin-top: 10px; border-radius: 5px; font-size: 10px;">PURGE HISTORY</button>
+    </div>
+
+    <div class="header-nav">
+        <div class="menu-icon" onclick="toggleMenu()">☰</div>
+        <div style="text-align: center;">
+            <div style="color: var(--neon-blue); font-weight: 900;">SRT SUPREME</div>
+            <div style="font-size: 9px; color: var(--neon-pink);">SECURE TERMINAL</div>
+        </div>
+        <div style="width: 10px; height: 10px; background: var(--neon-green); border-radius: 50%; box-shadow: 0 0 8px var(--neon-green);"></div>
+    </div>
+
+    <div class="content-area" id="main-content">
+        <h4 style="text-align: center; color: #444; letter-spacing: 2px;">LIVE REQUESTS</h4>
+        <div id="live-data"></div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, doc, updateDoc, getCountFromServer, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAjJpK-3eNIXFM7V7dWLJhWua5T3fF3_2E",
+        authDomain: "user-store-srt.firebaseapp.com",
+        projectId: "user-store-srt",
+        storageBucket: "user-store-srt.firebasestorage.app",
+        messagingSenderId: "932714544224",
+        appId: "1:932714544224:web:7ecaecb707b59b3b7d1705"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    window.checkLogin = () => {
+        if(document.getElementById('user').value === "SAMRAT" && document.getElementById('pass').value === "999999" && document.getElementById('vcode').value === "000000") {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-dash').style.display = 'flex';
+            startSystem();
+        } else { alert("ACCESS DENIED"); }
+    }
+
+    async function startSystem() {
+        const snap = await getCountFromServer(collection(db, "users"));
+        document.getElementById('acc-count').innerText = "SYSTEM USERS: " + snap.data().count;
+
+        // Listener for Live Requests
+        const q = query(collection(db, "users"), where("requestStatus", "==", "Approval Pending"));
+        onSnapshot(q, (snapshot) => {
+            const list = document.getElementById("live-data");
+            list.innerHTML = "";
+            snapshot.forEach((uDoc) => {
+                const u = uDoc.data();
+                const docId = uDoc.id;
+                list.innerHTML += `
+                    <div class="admin-card" id="card-${docId}">
+                        <div style="font-size:14px;"><b>NAME:</b> ${u.userName}</div>
+                        <div style="font-size:14px; color:var(--neon-pink)"><b>ITEM:</b> ${u.item}</div>
+                        <div style="font-size:14px; color:var(--neon-green)"><b>WA:</b> ${u.whatsapp}</div>
+                        <input type="text" id="msg-${docId}" class="login-input" placeholder="Enter message...">
+                        <div style="display:flex; gap:10px;">
+                            <button class="btn btn-approve" onclick="manage('${docId}', 'Approved', '${u.userName}', '${u.item}', '${u.whatsapp}')">APPROVE</button>
+                            <button class="btn btn-reject" onclick="manage('${docId}', 'Rejected', '${u.userName}', '${u.item}', '${u.whatsapp}')">REJECT</button>
+                        </div>
+                    </div>`;
+            });
+        });
+    }
+
+    window.manage = async (docId, status, name, item, whatsapp) => {
+        const msg = document.getElementById(`msg-${docId}`).value || "Request Processed";
+        try {
+            await updateDoc(doc(db, "users", docId), {
+                requestStatus: status,
+                adminMessage: msg,
+                processedAt: new Date().toISOString()
+            });
+
+            // SAVE FULL DETAILS TO HISTORY
+            let logs = JSON.parse(localStorage.getItem('srt_logs_full') || '[]');
+            logs.unshift({ docId, name, item, whatsapp, status, msg, time: new Date().toLocaleString() });
+            localStorage.setItem('srt_logs_full', JSON.stringify(logs.slice(0, 50)));
+            
+            alert("SUCCESS: " + status);
+        } catch(e) { alert("ERROR: " + e.message); }
+    };
+
+    window.toggleMenu = () => {
+        document.getElementById('sidebar').classList.toggle('active');
+        if(document.getElementById('sidebar').classList.contains('active')) loadHistory();
+    };
+
+    window.loadHistory = () => {
+        const hList = document.getElementById('history-list');
+        const logs = JSON.parse(localStorage.getItem('srt_logs_full') || '[]');
+        hList.innerHTML = logs.length ? "" : "<p style='text-align:center;color:#333'>Empty</p>";
+        
+        logs.forEach((log, index) => {
+            const sColor = log.status === 'Approved' ? 'var(--neon-green)' : 'red';
+            hList.innerHTML += `
+                <div class="history-card">
+                    <span class="h-status" style="color:${sColor}">${log.status}</span>
+                    <b>NAME:</b> ${log.name}<br>
+                    <b>ITEM:</b> ${log.item}<br>
+                    <b>WA:</b> ${log.whatsapp}<br>
+                    <b>MSG:</b> <span style="color:#888">${log.msg}</span><br>
+                    <small style="color:#444">${log.time}</small>
+                    <button class="btn btn-edit" onclick="reEdit('${log.docId}', '${log.msg}')">RE-EDIT MESSAGE</button>
+                </div>`;
+        });
+    };
+
+    window.reEdit = async (docId, oldMsg) => {
+        const newMsg = prompt("Enter new message for user:", oldMsg);
+        if (newMsg !== null) {
+            try {
+                await updateDoc(doc(db, "users", docId), { adminMessage: newMsg });
+                alert("Message updated in Firebase!");
+                toggleMenu(); // Close sidebar
+            } catch(e) { alert("Fail: " + e.message); }
+        }
+    };
+
+    window.confirmClear = () => { if(confirm("Clear History?")) { localStorage.removeItem('srt_logs_full'); loadHistory(); } };
+</script>
+</body>
+</html>
